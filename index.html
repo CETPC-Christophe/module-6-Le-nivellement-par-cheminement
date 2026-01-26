@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>TOPOGRAPHIE - MODULE 6</title>
+<style>
+:root { --orange:#ff6600; --noir:#222; --gris:#f3f3f3; }
+body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--gris); color: var(--noir); margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:16px; }
+.banner { background:var(--noir); color:#fff; padding:10px; border-radius:10px; text-align:center; font-weight:700; width:100%; max-width:820px; margin-bottom:15px; }
+h1 { color:var(--orange); text-align:center; margin:8px 0; }
+.subtitle { color:#555; text-align:center; margin-bottom:18px; }
+.question { background:#fff; padding:20px; margin:10px auto; border-left:8px solid var(--orange); border-radius:10px; box-shadow:0 3px 6px rgba(0,0,0,0.08); width:100%; max-width:820px; text-align:center; }
+.question p { font-weight:600; }
+.answers input[type="number"] { width:90%; max-width:420px; padding:10px; font-size:1.1rem; border-radius:6px; border:1px solid #ccc; margin-top:10px; }
+button { background:var(--orange); color:#fff; border:none; padding:10px 18px; border-radius:8px; font-size:1rem; cursor:pointer; margin-top:15px; }
+button[disabled] { opacity:0.5; cursor:not-allowed; }
+button:hover:not([disabled]) { background:#e65c00; }
+table { width:100%; border-collapse:collapse; margin-top:15px; }
+th, td { border:1px solid #ccc; padding:6px; text-align:center; }
+thead { background:#f0f0f0; }
+@media (max-width:600px){ .answers input{ width:100%; } }
+</style>
+</head>
+<body>
+
+<div class="banner">📚 TOPOGRAPHIE - MODULE 6 📚</div>
+<h1 id="pageTitle">Le nivellement par cheminement</h1>
+<p class="subtitle" id="quizSubtitle"></p>
+
+<div id="intro" class="intro">
+  <div id="testTypeSelection" class="question">
+    <p style="font-weight:600; font-size:1.1rem;">Sélectionnez le type de test</p>
+    <div style="margin-top:20px;">
+      <button id="exercice1Btn" style="background:#4CAF50; margin:10px; padding:15px 25px; font-size:1.05rem; width:200px;">📘 Exercice 1<br><span style="font-size:0.85rem;">(10 questions)</span></button>
+      <button id="exercice2Btn" style="background:#2196F3; margin:10px; padding:15px 25px; font-size:1.05rem; width:200px;">📗 Exercice 2<br><span style="font-size:0.85rem;">(10 questions)</span></button>
+      <button id="exercice3Btn" style="background:#9C27B0; margin:10px; padding:15px 25px; font-size:1.05rem; width:200px;">📕 Exercice 3<br><span style="font-size:0.85rem;">(10 questions)</span></button>
+      <button id="evaluationBtn" style="background:#ff6600; margin:10px; padding:15px 25px; font-size:1.05rem; width:200px;">🎯 Évaluation<br><span style="font-size:0.85rem;">(10 questions)</span></button>
+    </div>
+  </div>
+  
+  <div id="nameSelection" class="question" style="display:none;">
+    <p id="welcomeTitle"></p>
+    <p id="welcomeText"></p>
+    <input id="candidateName" type="text" placeholder="Nom de l'élève">
+    <div style="margin-top:12px;">
+      <button id="startBtn" disabled>➡️ Suivant</button>
+    </div>
+  </div>
+</div>
+
+<div id="quiz" style="display:none; width:100%; max-width:820px;"></div>
+<div class="control-container" style="text-align:center;">
+  <button id="restartBtn" style="display:none;">🔄 Nouvelle évaluation</button>
+</div>
+
+<script>
+const i18n = {
+  welcome: "Bienvenue",
+  enterName: "Merci d'indiquer votre nom avant de commencer :",
+  nextBtn: "➡️ Suivant",
+  finishBtn: "🏁 Terminer",
+  questions: "Répondez à {count} questions",
+  candidate: "Candidat : ",
+  date: "Date : ",
+  result: "Résultat : ",
+  question: "⚙️ Question {num} / {total} : {text}"
+};
+
+const AUTHORIZED_CANDIDATES = {
+  "Professeur": ["MARINO","CHARDON","CHIOTTI","MATHIEU","MAUSSION"],
+  "1 cetpc": ["FONELLERAS","BONTEMPS","BRIATORE","BUCCIO","DIONISI","ERETEO","GARNERO","GRISONI","GUENEAU","HADANGUE","LACROIX","LEJEUNE","MAAZAOUI","MARTINEAU","MONELLO","PI-BUTHION","QUILICO","REMY","SANTIAGO","SCIARAFFA","THEVENET","TRUFFE","VILLEROY"],
+  "2 cetpc": ["ALBERT","AUDISIO","BABA","BERTOLOTTO","BOUCHEE","BOUFFART","BOURGUIGNON","BOUSQUET","CAPPADORO","COLPAERT","CULMINE","DOYEN","GAALOUL","GEORGE","GUEURUNURIAN","MONTEIRO","PAGE","PALAGONIA","PELLET","PONZO","PRUVOST","RICHARD","TETI"]
+};
+
+const allThemes = [
+  { name:"Calculer l'altitude des points 1 et 2", count:1, questions:Array(20).fill({ text:"Calculez l'altitude des points 1 et 2." }) },
+  { name:"Calculer l'altitude des points 1 - 2 - 3", count:1, questions:Array(20).fill({ text:"Calculez l'altitude des points 1 - 2 - 3." }) },
+  { name:"Calculer l'altitude des points 1 - 2 - 3 - 4", count:1, questions:Array(20).fill({ text:"Calculez l'altitude des points 1 - 2 - 3 - 4." }) }
+];
+
+let selectedQuestions = [];
+let currentIndex = 0;
+let userAnswers = [];
+let candidateName = "";
+let score = 0;
+let quizName = "MODULE 6";
+let testType = "";
+let questionCount = 10;
+let themeFilter = null;
+const DOM = {
+  intro: document.getElementById("intro"),
+  quiz: document.getElementById("quiz"),
+  startBtn: document.getElementById("startBtn"),
+  restartBtn: document.getElementById("restartBtn"),
+  candidateName: document.getElementById("candidateName"),
+  quizSubtitle: document.getElementById("quizSubtitle"),
+  pageTitle: document.getElementById("pageTitle"),
+  testTypeSelection: document.getElementById("testTypeSelection"),
+  nameSelection: document.getElementById("nameSelection"),
+  exercice1Btn: document.getElementById("exercice1Btn"),
+  exercice2Btn: document.getElementById("exercice2Btn"),
+  exercice3Btn: document.getElementById("exercice3Btn"),
+  evaluationBtn: document.getElementById("evaluationBtn")
+};
+
+function shuffle(arr){ return arr.sort(()=>Math.random()-0.5); }
+
+function getRandomQuestionsIntercalated(filterTheme = null) {
+  const themesToUse = filterTheme ? allThemes.filter(t => t.name === filterTheme) : allThemes;
+
+  // Définir la distribution par thème
+  let countsPerTheme = [];
+  if (filterTheme) {
+    countsPerTheme = [questionCount];
+  } else {
+    if (questionCount === 10 && themesToUse.length === 3) {
+      // Spécifique à l'évaluation : 10 questions réparties 3/3/4
+      countsPerTheme = [3, 3, 4];
+    } else {
+      // Répartition équitable avec reste
+      const base = Math.floor(questionCount / themesToUse.length);
+      const remainder = questionCount % themesToUse.length;
+      countsPerTheme = themesToUse.map((_, idx) => base + (idx < remainder ? 1 : 0));
+    }
+  }
+
+  // Sélectionner les questions par thème selon la distribution
+  const themeQuestions = themesToUse.map((theme, idx) => {
+    const shuffled = shuffle([...theme.questions]);
+    return shuffled.slice(0, countsPerTheme[idx]).map(q => ({ ...q, theme: theme.name }));
+  });
+
+  // Intercaler les questions (round-robin)
+  const finalList = [];
+  let remaining = true;
+  let index = 0;
+
+  while (remaining) {
+    remaining = false;
+    for (const questions of themeQuestions) {
+      if (index < questions.length) {
+        finalList.push(questions[index]);
+        remaining = true;
+      }
+    }
+    index++;
+  }
+  return finalList;
+}
+
+function renderQuestion(){
+  const q = selectedQuestions[currentIndex];
+  let lecture1, lecture2, alt1;
+  let photoHTML = '';
+
+  if(q.theme === "Calculer l'altitude des points 1 et 2"){
+    const lectureRef = Math.floor(Math.random()*(4000-100+1))+100;
+    let lecturePt1; do { lecturePt1=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt1===lectureRef);
+    let lecturePt1_station2; do { lecturePt1_station2=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt1_station2===lectureRef || lecturePt1_station2===lecturePt1);
+    let lecturePt2; do { lecturePt2=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt2===lectureRef || lecturePt2===lecturePt1 || lecturePt2===lecturePt1_station2);
+    const altRef = Math.floor(Math.random()*(1000-100+1))+100;
+    lecture1=lectureRef; lecture2=lecturePt1; alt1=altRef;
+    q.lecture3 = lecturePt1_station2;
+    q.lecture4 = lecturePt2;
+    const photoUrls = [
+      "https://raw.githubusercontent.com/CETPC-Christophe/module-6-Le-nivellement-par-cheminement/refs/heads/main/mod6alt2im2.png",
+      "https://raw.githubusercontent.com/CETPC-Christophe/module-6-Le-nivellement-par-cheminement/refs/heads/main/mod6alt2im1.png"
+    ];
+    const randomPhoto = photoUrls[Math.floor(Math.random()*photoUrls.length)];
+    photoHTML=`<img src="${randomPhoto}" alt="Illustration" style="max-width:60%; margin-bottom:15px; border-radius:6px;">`;
+  
+
+  } else if(q.theme === "Calculer l'altitude des points 1 - 2 - 3"){
+    const lectureRef = Math.floor(Math.random()*(4000-100+1))+100;
+    let lecturePt1_st1; do { lecturePt1_st1=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt1_st1===lectureRef);
+    let lecturePt1_st2; do { lecturePt1_st2=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt1_st2===lectureRef || lecturePt1_st2===lecturePt1_st1);
+    let lecturePt2_st2; do { lecturePt2_st2=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt2_st2===lectureRef || lecturePt2_st2===lecturePt1_st1 || lecturePt2_st2===lecturePt1_st2);
+    let lecturePt3; do { lecturePt3=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt3===lectureRef || lecturePt3===lecturePt1_st1 || lecturePt3===lecturePt1_st2 || lecturePt3===lecturePt2_st2);
+    const altRef = Math.floor(Math.random()*(1000-100+1))+100;
+    lecture1=lectureRef; lecture2=lecturePt1_st1; alt1=altRef;
+    q.lecture3 = lecturePt1_st2;
+    q.lecture4 = lecturePt2_st2;
+    q.lecture5 = lecturePt3;
+    const photoUrls = [
+      "https://raw.githubusercontent.com/CETPC-Christophe/module-6-Le-nivellement-par-cheminement/refs/heads/main/mod6alt3im1.png",
+      "https://raw.githubusercontent.com/CETPC-Christophe/module-6-Le-nivellement-par-cheminement/refs/heads/main/mod6alt3im2.png"
+    ];
+    const randomPhoto = photoUrls[Math.floor(Math.random()*photoUrls.length)];
+    photoHTML=`<img src="${randomPhoto}" alt="Illustration" style="max-width:60%; margin-bottom:15px; border-radius:6px;">`;
+  } else if(q.theme === "Calculer l'altitude des points 1 - 2 - 3 - 4"){
+    const lectureRef = Math.floor(Math.random()*(4000-100+1))+100;
+    let lecturePt1_st1; do { lecturePt1_st1=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt1_st1===lectureRef);
+    let lecturePt1_st2; do { lecturePt1_st2=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt1_st2===lectureRef || lecturePt1_st2===lecturePt1_st1);
+    let lecturePt2_st2; do { lecturePt2_st2=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt2_st2===lectureRef || lecturePt2_st2===lecturePt1_st1 || lecturePt2_st2===lecturePt1_st2);
+    let lecturePt2_st3; do { lecturePt2_st3=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt2_st3===lectureRef || lecturePt2_st3===lecturePt1_st1 || lecturePt2_st3===lecturePt1_st2 || lecturePt2_st3===lecturePt2_st2);
+    let lecturePt3_st3; do { lecturePt3_st3=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt3_st3===lectureRef || lecturePt3_st3===lecturePt1_st1 || lecturePt3_st3===lecturePt1_st2 || lecturePt3_st3===lecturePt2_st2 || lecturePt3_st3===lecturePt2_st3);
+    let lecturePt3_st4; do { lecturePt3_st4=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt3_st4===lectureRef || lecturePt3_st4===lecturePt1_st1 || lecturePt3_st4===lecturePt1_st2 || lecturePt3_st4===lecturePt2_st2 || lecturePt3_st4===lecturePt2_st3 || lecturePt3_st4===lecturePt3_st3);
+    let lecturePt4; do { lecturePt4=Math.floor(Math.random()*(4000-100+1))+100; } while(lecturePt4===lectureRef || lecturePt4===lecturePt1_st1 || lecturePt4===lecturePt1_st2 || lecturePt4===lecturePt2_st2 || lecturePt4===lecturePt2_st3 || lecturePt4===lecturePt3_st3 || lecturePt4===lecturePt3_st4);
+    const altRef = Math.floor(Math.random()*(1000-100+1))+100;
+    lecture1=lectureRef; lecture2=lecturePt1_st1; alt1=altRef;
+    q.lecture3 = lecturePt1_st2;
+    q.lecture4 = lecturePt2_st2;
+    q.lecture5 = lecturePt2_st3;
+    q.lecture6 = lecturePt3_st3;
+    q.lecture7 = lecturePt3_st4;
+    q.lecture8 = lecturePt4;
+    const photoUrls = [
+      "https://raw.githubusercontent.com/CETPC-Christophe/module-6-Le-nivellement-par-cheminement/refs/heads/main/mod6alt4im1.png",
+      "https://raw.githubusercontent.com/CETPC-Christophe/module-6-Le-nivellement-par-cheminement/refs/heads/main/mod6alt4im2.png"
+    ];
+      const randomPhoto = photoUrls[Math.floor(Math.random()*photoUrls.length)];
+    photoHTML=`<img src="${randomPhoto}" alt="Illustration" style="max-width:60%; margin-bottom:15px; border-radius:6px;">`;
+  }
+
+  q.lecture1 = lecture1; q.lecture2 = lecture2; q.alt1 = alt1;
+
+  DOM.quiz.innerHTML = `
+    <div class="question">
+      <p>${i18n.question.replace("{num}",currentIndex+1).replace("{total}",selectedQuestions.length).replace("{text}",q.text)}</p>
+      ${photoHTML}
+      <div class="answers">
+        ${q.theme==="Calculer l'altitude des points 1 et 2"?`
+          <p style="color:#ff6600; font-style:italic; margin-bottom:5px;">Altitude de référence = <strong>${alt1} m</strong></p>
+          <p style="color:#666; font-style:italic; margin-bottom:15px;">Valeurs du tableau en mm</p>
+          <table style="width:100%; border-collapse:collapse; margin-top:10px;">
+            <tr style="background:#f9f9f9;">
+              <td style="border:1px solid #ccc; padding:8px; font-weight:600;">Station 1</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Référence - R =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${lecture1}</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 1 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${lecture2}</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #ccc; padding:8px; font-weight:600;">Station 2</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 1 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture3}</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 2 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture4}</td>
+            </tr>
+          </table>
+        `:q.theme==="Calculer l'altitude des points 1 - 2 - 3"?`
+          <p style="color:#ff6600; font-style:italic; margin-bottom:5px;">Altitude de référence = <strong>${alt1} m</strong></p>
+          <p style="color:#666; font-style:italic; margin-bottom:15px;">Valeurs du tableau en mm</p>
+          <table style="width:100%; border-collapse:collapse; margin-top:10px;">
+            <tr style="background:#f9f9f9;">
+              <td style="border:1px solid #ccc; padding:8px; font-weight:600;">Station 1</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Référence - R =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${lecture1}</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 1 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${lecture2}</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #ccc; padding:8px; font-weight:600;">Station 2</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 1 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture3}</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 2 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture4}</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #ccc; padding:8px; font-weight:600;">Station 3</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 2 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture4}</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 3 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture5}</td>
+            </tr>
+          </table>
+        `:q.theme==="Calculer l'altitude des points 1 - 2 - 3 - 4"?`
+          <p style="color:#ff6600; font-style:italic; margin-bottom:5px;">Altitude de référence = <strong>${alt1} m</strong></p>
+          <p style="color:#666; font-style:italic; margin-bottom:15px;">Valeurs du tableau en mm</p>
+          <table style="width:100%; border-collapse:collapse; margin-top:10px;">
+            <tr style="background:#f9f9f9;">
+              <td style="border:1px solid #ccc; padding:8px; font-weight:600;">Station 1</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Référence - R =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${lecture1}</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 1 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${lecture2}</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #ccc; padding:8px; font-weight:600;">Station 2</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 1 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture3}</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 2 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture4}</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #ccc; padding:8px; font-weight:600;">Station 3</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 2 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture5}</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 3 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture6}</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #ccc; padding:8px; font-weight:600;">Station 4</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 3 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture7}</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 4 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${q.lecture8}</td>
+            </tr>
+          </table>
+        `:` <p style="color:#ff6600; font-style:italic; margin-bottom:5px;">Altitude de référence = <strong>${alt1} m</strong></p>
+          <p style="color:#666; font-style:italic; margin-bottom:15px;">Valeurs du tableau en mm</p>
+          <table style="width:100%; border-collapse:collapse; margin-top:10px;">
+            <tr style="background:#f9f9f9;">
+              <td style="border:1px solid #ccc; padding:8px; font-weight:600;">Station 1</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Référence - R =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${lecture1}</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:right;">Point 1 =</td>
+              <td style="border:1px solid #ccc; padding:8px; text-align:center; color:#ff6600; font-weight:600;">${lecture2}</td>
+            </tr>
+          </table>
+        `}
+        
+        
+        ${q.theme==="Calculer l'altitude des points 1 et 2"?`
+          <p style="margin-top:15px; font-weight:600;">Altitude du point 1</p>
+          <input type="number" step="0.001" id="answerField1" placeholder="Altitude du point 1 (m)">
+          <p style="margin-top:15px; font-weight:600;">Altitude du point 2</p>
+          <input type="number" step="0.001" id="answerField2" placeholder="Altitude du point 2 (m)">
+        `:q.theme==="Calculer l'altitude des points 1 - 2 - 3"?`
+          <p style="margin-top:15px; font-weight:600;">Altitude du point 1</p>
+          <input type="number" step="0.001" id="answerField1" placeholder="Altitude du point 1 (m)">
+          <p style="margin-top:15px; font-weight:600;">Altitude du point 2</p>
+          <input type="number" step="0.001" id="answerField2" placeholder="Altitude du point 2 (m)">
+          <p style="margin-top:15px; font-weight:600;">Altitude du point 3</p>
+          <input type="number" step="0.001" id="answerField3" placeholder="Altitude du point 3 (m)">
+        `:` 
+          <p style="margin-top:15px; font-weight:600;">Altitude du point 1</p>
+          <input type="number" step="0.001" id="answerField1" placeholder="Altitude du point 1 (m)">
+          <p style="margin-top:15px; font-weight:600;">Altitude du point 2</p>
+          <input type="number" step="0.001" id="answerField2" placeholder="Altitude du point 2 (m)">
+          <p style="margin-top:15px; font-weight:600;">Altitude du point 3</p>
+          <input type="number" step="0.001" id="answerField3" placeholder="Altitude du point 3 (m)">
+          <p style="margin-top:15px; font-weight:600;">Altitude du point 4</p>
+          <input type="number" step="0.001" id="answerField4" placeholder="Altitude du point 4 (m)">
+        `}
+      </div>
+      <button id="nextBtn" disabled>${currentIndex===selectedQuestions.length-1 ? i18n.finishBtn : i18n.nextBtn}</button>
+    </div>
+  `;
+
+  const nextBtn=document.getElementById("nextBtn");
+  
+  if(q.theme==="Calculer l'altitude des points 1 et 2"){
+    const answerField1=document.getElementById("answerField1");
+    const answerField2=document.getElementById("answerField2");
+    
+    const updateButtonState=()=>{
+      nextBtn.disabled=answerField1.value.trim()==="" || answerField2.value.trim()==="";
+    };
+    
+    answerField1.addEventListener("input", updateButtonState);
+    answerField2.addEventListener("input", updateButtonState);
+    
+    nextBtn.onclick=()=>{
+      const userVal1=Number(answerField1.value.trim());
+      const userVal2=Number(answerField2.value.trim());
+      const correctVal1=Number((alt1 + (lecture1-lecture2)/1000).toFixed(3));
+      const correctVal2=Number((correctVal1 + (q.lecture3-q.lecture4)/1000).toFixed(3));
+      q.correct1=correctVal1;
+      q.correct2=correctVal2;
+      userAnswers[currentIndex]={val1:userVal1, val2:userVal2};
+      currentIndex++;
+      if(currentIndex<selectedQuestions.length) renderQuestion();
+      else showResults();
+    };
+  } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3"){
+    const answerField1=document.getElementById("answerField1");
+    const answerField2=document.getElementById("answerField2");
+    const answerField3=document.getElementById("answerField3");
+    
+    const updateButtonState=()=>{
+      nextBtn.disabled=answerField1.value.trim()==="" || answerField2.value.trim()==="" || answerField3.value.trim()==="";
+    };
+    
+    answerField1.addEventListener("input", updateButtonState);
+    answerField2.addEventListener("input", updateButtonState);
+    answerField3.addEventListener("input", updateButtonState);
+    
+    nextBtn.onclick=()=>{
+      const userVal1=Number(answerField1.value.trim());
+      const userVal2=Number(answerField2.value.trim());
+      const userVal3=Number(answerField3.value.trim());
+      const correctVal1=Number((alt1 + (lecture1-lecture2)/1000).toFixed(3));
+      const correctVal2=Number((correctVal1 + (q.lecture3-q.lecture4)/1000).toFixed(3));
+      const correctVal3=Number((correctVal2 + (q.lecture4-q.lecture5)/1000).toFixed(3));
+      q.correct1=correctVal1;
+      q.correct2=correctVal2;
+      q.correct3=correctVal3;
+      userAnswers[currentIndex]={val1:userVal1, val2:userVal2, val3:userVal3};
+      currentIndex++;
+      if(currentIndex<selectedQuestions.length) renderQuestion();
+      else showResults();
+    };
+  } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3 - 4"){
+    const answerField1=document.getElementById("answerField1");
+    const answerField2=document.getElementById("answerField2");
+    const answerField3=document.getElementById("answerField3");
+    const answerField4=document.getElementById("answerField4");
+    
+    const updateButtonState=()=>{
+      nextBtn.disabled=answerField1.value.trim()==="" || answerField2.value.trim()==="" || answerField3.value.trim()==="" || answerField4.value.trim()==="";
+    };
+    
+    answerField1.addEventListener("input", updateButtonState);
+    answerField2.addEventListener("input", updateButtonState);
+    answerField3.addEventListener("input", updateButtonState);
+    answerField4.addEventListener("input", updateButtonState);
+    
+    nextBtn.onclick=()=>{
+      const userVal1=Number(answerField1.value.trim());
+      const userVal2=Number(answerField2.value.trim());
+      const userVal3=Number(answerField3.value.trim());
+      const userVal4=Number(answerField4.value.trim());
+      const correctVal1=Number((alt1 + (lecture1-lecture2)/1000).toFixed(3));
+      const correctVal2=Number((correctVal1 + (q.lecture3-q.lecture4)/1000).toFixed(3));
+      const correctVal3=Number((correctVal2 + (q.lecture5-q.lecture6)/1000).toFixed(3));
+      const correctVal4=Number((correctVal3 + (q.lecture7-q.lecture8)/1000).toFixed(3));
+      q.correct1=correctVal1;
+      q.correct2=correctVal2;
+      q.correct3=correctVal3;
+      q.correct4=correctVal4;
+      userAnswers[currentIndex]={val1:userVal1, val2:userVal2, val3:userVal3, val4:userVal4};
+      currentIndex++;
+      if(currentIndex<selectedQuestions.length) renderQuestion();
+      else showResults();
+    };
+  } else {
+    const answerField=document.getElementById("answerField");
+    answerField.addEventListener("input",()=>{ nextBtn.disabled=answerField.value.trim()===""; });
+
+    nextBtn.onclick=()=>{
+      const userVal=Number(answerField.value.trim());
+      const correctVal=Number((alt1 + (lecture1-lecture2)/1000).toFixed(3));
+      q.correct=correctVal;
+      userAnswers[currentIndex]=userVal;
+      currentIndex++;
+      if(currentIndex<selectedQuestions.length) renderQuestion();
+      else showResults();
+    };
+  }
+}
+
+function downloadCSV() {
+  let totalPoints=0;
+  if (testType === "Évaluation") {
+    totalPoints = selectedQuestions.length * 2;
+  } else {
+    selectedQuestions.forEach((q)=>{
+      if(q.theme==="Calculer l'altitude des points 1 et 2"){
+        totalPoints+=2;
+      } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3"){
+        totalPoints+=3;
+      } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3 - 4"){
+        totalPoints+=4;
+      } else {
+        totalPoints+=1;
+      }
+    });
+  }
+  
+  let csv="Question;Lecture1 (mm);Lecture2 (mm);Lecture3 (mm);Lecture4 (mm);Lecture5 (mm);Lecture6 (mm);Lecture7 (mm);Lecture8 (mm);Altitude1 (m);Réponse élève;Réponse correcte;Points max\n";
+  selectedQuestions.forEach((q,i)=>{
+    if(q.theme==="Calculer l'altitude des points 1 et 2"){
+      csv+=`${i+1}-Pt1;${q.lecture1};${q.lecture2};${q.lecture3};${q.lecture4};;;${q.alt1};${userAnswers[i].val1.toFixed(3)};${q.correct1.toFixed(3)};1\n`;
+      csv+=`${i+1}-Pt2;${q.lecture1};${q.lecture2};${q.lecture3};${q.lecture4};;;${q.alt1};${userAnswers[i].val2.toFixed(3)};${q.correct2.toFixed(3)};1\n`;
+    } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3"){
+      csv+=`${i+1}-Pt1;${q.lecture1};${q.lecture2};${q.lecture3};${q.lecture4};${q.lecture5};${q.alt1};${userAnswers[i].val1.toFixed(3)};${q.correct1.toFixed(3)};1\n`;
+      csv+=`${i+1}-Pt2;${q.lecture1};${q.lecture2};${q.lecture3};${q.lecture4};${q.lecture5};${q.alt1};${userAnswers[i].val2.toFixed(3)};${q.correct2.toFixed(3)};1\n`;
+      csv+=`${i+1}-Pt3;${q.lecture1};${q.lecture2};${q.lecture3};${q.lecture4};${q.lecture5};${q.alt1};${userAnswers[i].val3.toFixed(3)};${q.correct3.toFixed(3)};1\n`;
+    } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3 - 4"){
+      csv+=`${i+1}-Pt1;${q.lecture1};${q.lecture2};${q.lecture3};${q.lecture4};${q.lecture5};${q.lecture6};${q.lecture7};${q.lecture8};${q.alt1};${userAnswers[i].val1.toFixed(3)};${q.correct1.toFixed(3)};1\n`;
+      csv+=`${i+1}-Pt2;${q.lecture1};${q.lecture2};${q.lecture3};${q.lecture4};${q.lecture5};${q.lecture6};${q.lecture7};${q.lecture8};${q.alt1};${userAnswers[i].val2.toFixed(3)};${q.correct2.toFixed(3)};1\n`;
+      csv+=`${i+1}-Pt3;${q.lecture1};${q.lecture2};${q.lecture3};${q.lecture4};${q.lecture5};${q.lecture6};${q.lecture7};${q.lecture8};${q.alt1};${userAnswers[i].val3.toFixed(3)};${q.correct3.toFixed(3)};1\n`;
+      csv+=`${i+1}-Pt4;${q.lecture1};${q.lecture2};${q.lecture3};${q.lecture4};${q.lecture5};${q.lecture6};${q.lecture7};${q.lecture8};${q.alt1};${userAnswers[i].val4.toFixed(3)};${q.correct4.toFixed(3)};1\n`;
+    } else {
+      csv+=`${i+1};${q.lecture1};${q.lecture2};;;;;;${q.alt1};${userAnswers[i].toFixed(3)};${q.correct.toFixed(3)};1\n`;
+    }
+  });
+  csv+=`;;;;;Note obtenue;${score}\n`;
+  csv+=`;;;;;Maximum possible;${totalPoints}\n`;
+
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=`resultat_${candidateName}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function sendResultToSheet(){
+  let totalPoints=0;
+  if (testType === "Évaluation") {
+    totalPoints = selectedQuestions.length * 2;
+  } else {
+    selectedQuestions.forEach((q)=>{
+      if(q.theme==="Calculer l'altitude des points 1 et 2"){
+        totalPoints+=2;
+      } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3"){
+        totalPoints+=3;
+      } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3 - 4"){
+        totalPoints+=4;
+      } else {
+        totalPoints+=1;
+      }
+    });
+  }
+  const data={
+    name:candidateName,
+    score:score,
+    maxPoints:totalPoints,
+    quizName:quizName
+  };
+
+  const loadingDiv=document.getElementById("sendingStatus");
+  if(loadingDiv){
+    loadingDiv.style.display="block";
+    loadingDiv.innerHTML='<p style="color:#ff6600; font-weight:bold;">⏳ Envoi des résultats en cours...</p>';
+  }
+
+  const downloadBtn=document.getElementById("downloadBtn");
+  if(downloadBtn) downloadBtn.style.display="none";
+
+  fetch("https://script.google.com/macros/s/AKfycbwEBGbQY4L0G8C1UoLRxIDJuIMG_ioAWCtRiGJGbjeyrOJrpjDaoECPifQwJ7cL7Zj87Q/exec",{
+    method:"POST",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify(data)
+  }).then(res=>res.json()).then(res=>{
+    if(res.status==="success"){
+      if(loadingDiv){
+        loadingDiv.innerHTML='<p style="color:#388e3c; font-weight:bold;">✅ Résultats enregistrés avec succès !</p>';
+      }
+      if(downloadBtn) downloadBtn.style.display="inline-block";
+    } else {
+      if(loadingDiv){
+        loadingDiv.innerHTML='<p style="color:#d32f2f; font-weight:bold;">❌ Erreur lors de l\'envoi</p>';
+      }
+      if(downloadBtn) downloadBtn.style.display="inline-block";
+    }
+  }).catch(err=>{
+    console.error("Erreur d'envoi :",err);
+    if(loadingDiv){
+      loadingDiv.innerHTML='<p style="color:#d32f2f; font-weight:bold;">❌ Erreur de connexion</p>';
+    }
+    if(downloadBtn) downloadBtn.style.display="inline-block";
+  });
+}
+
+function showResults(){
+  let totalPoints=0;
+  score=0;
+
+  if (testType === "Évaluation") {
+    totalPoints = selectedQuestions.length * 2;
+    selectedQuestions.forEach((q,i)=>{
+      let allCorrect=false;
+      if(q.theme==="Calculer l'altitude des points 1 et 2"){
+        allCorrect = (userAnswers[i].val1===q.correct1 && userAnswers[i].val2===q.correct2);
+      } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3"){
+        allCorrect = (userAnswers[i].val1===q.correct1 && userAnswers[i].val2===q.correct2 && userAnswers[i].val3===q.correct3);
+      } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3 - 4"){
+        allCorrect = (userAnswers[i].val1===q.correct1 && userAnswers[i].val2===q.correct2 && userAnswers[i].val3===q.correct3 && userAnswers[i].val4===q.correct4);
+      } else {
+        allCorrect = (userAnswers[i]===q.correct);
+      }
+      if(allCorrect) score+=2;
+    });
+  } else {
+    selectedQuestions.forEach((q,i)=>{
+      if(q.theme==="Calculer l'altitude des points 1 et 2"){
+        totalPoints+=2;
+        if(userAnswers[i].val1===q.correct1) score++;
+        if(userAnswers[i].val2===q.correct2) score++;
+      } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3"){
+        totalPoints+=3;
+        if(userAnswers[i].val1===q.correct1) score++;
+        if(userAnswers[i].val2===q.correct2) score++;
+        if(userAnswers[i].val3===q.correct3) score++;
+      } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3 - 4"){
+        totalPoints+=4;
+        if(userAnswers[i].val1===q.correct1) score++;
+        if(userAnswers[i].val2===q.correct2) score++;
+        if(userAnswers[i].val3===q.correct3) score++;
+        if(userAnswers[i].val4===q.correct4) score++;
+      } else {
+        totalPoints+=1;
+        if(userAnswers[i]===q.correct) score++;
+      }
+    });
+  }
+
+  const percentage=Math.round((score/totalPoints)*100);
+  let scoreColor="#d32f2f";
+  if(percentage>=80) scoreColor="#388e3c";
+  else if(percentage>=50) scoreColor="#f57c00";
+
+  let tableHTML=`<table style="margin-top:20px;">
+  <thead><tr style="background:#f0f0f0;">
+  <th>Question</th><th>Station</th><th>Lecture arrière (mm)</th><th>Lecture avant (mm)</th><th>Dénivelé (mm)</th><th>Altitude calculée (m)</th><th>Altitude correcte (m)</th><th>Résultat</th>
+  </tr></thead><tbody>`;
+
+  selectedQuestions.forEach((q,i)=>{
+    if(q.theme==="Calculer l'altitude des points 1 et 2"){
+      const denivel1 = (q.lecture1-q.lecture2).toFixed(0);
+      const denivel2 = (q.lecture3-q.lecture4).toFixed(0);
+      const isError1 = userAnswers[i].val1.toFixed(3) !== q.correct1.toFixed(3);
+      const isError2 = userAnswers[i].val2.toFixed(3) !== q.correct2.toFixed(3);
+      const result1 = isError1 ? '✗' : '✓';
+      const result2 = isError2 ? '✗' : '✓';
+      const style1 = isError1 ? 'style="background-color:#ffcccc;"' : 'style="background-color:#ccffcc;"';
+      const style2 = isError2 ? 'style="background-color:#ffcccc;"' : 'style="background-color:#ccffcc;"';
+      
+      tableHTML+=`<tr>
+      <td>${i+1}</td><td>Station 1 → Point 1</td><td>${q.lecture1}</td><td>${q.lecture2}</td><td>${denivel1}</td><td ${style1}>${userAnswers[i].val1.toFixed(3)}</td><td>${q.correct1.toFixed(3)}</td><td>${result1}</td>
+      </tr>`;
+      tableHTML+=`<tr>
+      <td>${i+1}</td><td>Station 2 → Point 2</td><td>${q.lecture3}</td><td>${q.lecture4}</td><td>${denivel2}</td><td ${style2}>${userAnswers[i].val2.toFixed(3)}</td><td>${q.correct2.toFixed(3)}</td><td>${result2}</td>
+      </tr>`;
+    } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3"){
+      const denivel1 = (q.lecture1-q.lecture2).toFixed(0);
+      const denivel2 = (q.lecture3-q.lecture4).toFixed(0);
+      const denivel3 = (q.lecture4-q.lecture5).toFixed(0);
+      const isError1 = userAnswers[i].val1.toFixed(3) !== q.correct1.toFixed(3);
+      const isError2 = userAnswers[i].val2.toFixed(3) !== q.correct2.toFixed(3);
+      const isError3 = userAnswers[i].val3.toFixed(3) !== q.correct3.toFixed(3);
+      const result1 = isError1 ? '✗' : '✓';
+      const result2 = isError2 ? '✗' : '✓';
+      const result3 = isError3 ? '✗' : '✓';
+      const style1 = isError1 ? 'style="background-color:#ffcccc;"' : 'style="background-color:#ccffcc;"';
+      const style2 = isError2 ? 'style="background-color:#ffcccc;"' : 'style="background-color:#ccffcc;"';
+      const style3 = isError3 ? 'style="background-color:#ffcccc;"' : 'style="background-color:#ccffcc;"';
+      
+      tableHTML+=`<tr>
+      <td>${i+1}</td><td>Station 1 → Point 1</td><td>${q.lecture1}</td><td>${q.lecture2}</td><td>${denivel1}</td><td ${style1}>${userAnswers[i].val1.toFixed(3)}</td><td>${q.correct1.toFixed(3)}</td><td>${result1}</td>
+      </tr>`;
+      tableHTML+=`<tr>
+      <td>${i+1}</td><td>Station 2 → Point 2</td><td>${q.lecture3}</td><td>${q.lecture4}</td><td>${denivel2}</td><td ${style2}>${userAnswers[i].val2.toFixed(3)}</td><td>${q.correct2.toFixed(3)}</td><td>${result2}</td>
+      </tr>`;
+      tableHTML+=`<tr>
+      <td>${i+1}</td><td>Station 3 → Point 3</td><td>${q.lecture4}</td><td>${q.lecture5}</td><td>${denivel3}</td><td ${style3}>${userAnswers[i].val3.toFixed(3)}</td><td>${q.correct3.toFixed(3)}</td><td>${result3}</td>
+      </tr>`;
+    } else if(q.theme==="Calculer l'altitude des points 1 - 2 - 3 - 4"){
+      const denivel1 = (q.lecture1-q.lecture2).toFixed(0);
+      const denivel2 = (q.lecture3-q.lecture4).toFixed(0);
+      const denivel3 = (q.lecture5-q.lecture6).toFixed(0);
+      const denivel4 = (q.lecture7-q.lecture8).toFixed(0);
+      const isError1 = userAnswers[i].val1.toFixed(3) !== q.correct1.toFixed(3);
+      const isError2 = userAnswers[i].val2.toFixed(3) !== q.correct2.toFixed(3);
+      const isError3 = userAnswers[i].val3.toFixed(3) !== q.correct3.toFixed(3);
+      const isError4 = userAnswers[i].val4.toFixed(3) !== q.correct4.toFixed(3);
+      const result1 = isError1 ? '✗' : '✓';
+      const result2 = isError2 ? '✗' : '✓';
+      const result3 = isError3 ? '✗' : '✓';
+      const result4 = isError4 ? '✗' : '✓';
+      const style1 = isError1 ? 'style="background-color:#ffcccc;"' : 'style="background-color:#ccffcc;"';
+      const style2 = isError2 ? 'style="background-color:#ffcccc;"' : 'style="background-color:#ccffcc;"';
+      const style3 = isError3 ? 'style="background-color:#ffcccc;"' : 'style="background-color:#ccffcc;"';
+      const style4 = isError4 ? 'style="background-color:#ffcccc;"' : 'style="background-color:#ccffcc;"';
+      
+      tableHTML+=`<tr>
+      <td>${i+1}</td><td>Station 1 → Point 1</td><td>${q.lecture1}</td><td>${q.lecture2}</td><td>${denivel1}</td><td ${style1}>${userAnswers[i].val1.toFixed(3)}</td><td>${q.correct1.toFixed(3)}</td><td>${result1}</td>
+      </tr>`;
+      tableHTML+=`<tr>
+      <td>${i+1}</td><td>Station 2 → Point 2</td><td>${q.lecture3}</td><td>${q.lecture4}</td><td>${denivel2}</td><td ${style2}>${userAnswers[i].val2.toFixed(3)}</td><td>${q.correct2.toFixed(3)}</td><td>${result2}</td>
+      </tr>`;
+      tableHTML+=`<tr>
+      <td>${i+1}</td><td>Station 3 → Point 3</td><td>${q.lecture5}</td><td>${q.lecture6}</td><td>${denivel3}</td><td ${style3}>${userAnswers[i].val3.toFixed(3)}</td><td>${q.correct3.toFixed(3)}</td><td>${result3}</td>
+      </tr>`;
+      tableHTML+=`<tr>
+      <td>${i+1}</td><td>Station 4 → Point 4</td><td>${q.lecture7}</td><td>${q.lecture8}</td><td>${denivel4}</td><td ${style4}>${userAnswers[i].val4.toFixed(3)}</td><td>${q.correct4.toFixed(3)}</td><td>${result4}</td>
+      </tr>`;
+    } else {
+      const isError = userAnswers[i].toFixed(3) !== q.correct.toFixed(3);
+      const result = isError ? '✗' : '✓';
+      const style = isError ? 'style="background-color:#ffcccc;"' : 'style="background-color:#ccffcc;"';
+      tableHTML+=`<tr>
+      <td>${i+1}</td><td>Station</td><td>${q.lecture1}</td><td>${q.lecture2}</td><td>-</td><td ${style}>${userAnswers[i].toFixed(3)}</td><td>${q.correct.toFixed(3)}</td><td>${result}</td>
+      </tr>`;
+    }
+  });
+  tableHTML+=`</tbody></table>`;
+
+  DOM.quiz.innerHTML=`<div class="question">
+  <p>${i18n.candidate} <strong>${candidateName}</strong></p>
+  <p>${i18n.result} <strong style="color:${scoreColor}">${score} / ${totalPoints} points (${percentage}%)</strong></p>
+  ${tableHTML}
+  <div id="sendingStatus" style="display:none; margin-top:15px;"></div>
+  <button id="downloadBtn">📥 Télécharger le résultat</button>
+  </div>`;
+
+  document.getElementById("downloadBtn").onclick=downloadCSV;
+  sendResultToSheet();
+  DOM.restartBtn.style.display="inline-block";
+}
+
+function showIntro(){
+  DOM.intro.style.display="flex";
+  DOM.quiz.style.display="none";
+  DOM.restartBtn.style.display="none";
+  DOM.quizSubtitle.textContent="";
+  DOM.pageTitle.textContent="Le nivellement par cheminement";
+  DOM.testTypeSelection.style.display="block";
+  DOM.nameSelection.style.display="none";
+  DOM.candidateName.value="";
+  DOM.startBtn.disabled=true;
+  testType = "";
+  questionCount = 10;
+  themeFilter = null;
+}
+
+function selectTestType(type, count, theme = null){
+  testType = type;
+  questionCount = count;
+  themeFilter = theme;
+  DOM.pageTitle.textContent = type.toUpperCase();
+  DOM.testTypeSelection.style.display="none";
+  DOM.nameSelection.style.display="block";
+  DOM.candidateName.focus();
+  DOM.candidateName.oninput=()=>{ DOM.startBtn.disabled=DOM.candidateName.value.trim().length<2; };
+}
+
+function startQuiz(){
+  candidateName=DOM.candidateName.value.trim().toUpperCase();
+  if(!candidateName) return;
+  const isAuthorized=Object.values(AUTHORIZED_CANDIDATES).some(group=>group.includes(candidateName));
+  if(!isAuthorized){ alert("❌ Accès refusé. Votre nom n'est pas autorisé pour faire ce test."); DOM.candidateName.value=""; DOM.startBtn.disabled=true; return; }
+  DOM.intro.style.display="none";
+  DOM.quiz.style.display="block";
+  quizName="MODULE 6 - " + testType;
+  selectedQuestions=getRandomQuestionsIntercalated(themeFilter);
+  currentIndex=0;
+  userAnswers=new Array(selectedQuestions.length).fill(0);
+  DOM.quizSubtitle.textContent=i18n.questions.replace("{count}",selectedQuestions.length);
+  renderQuestion();
+}
+
+document.addEventListener("DOMContentLoaded",()=>{
+  showIntro();
+  DOM.startBtn.onclick=startQuiz;
+  DOM.restartBtn.onclick=showIntro;
+  DOM.exercice1Btn.onclick=()=>selectTestType("Exercice 1", 10, "Calculer l'altitude des points 1 et 2");
+  DOM.exercice2Btn.onclick=()=>selectTestType("Exercice 2", 10, "Calculer l'altitude des points 1 - 2 - 3");
+  DOM.exercice3Btn.onclick=()=>selectTestType("Exercice 3", 10, "Calculer l'altitude des points 1 - 2 - 3 - 4");
+  DOM.evaluationBtn.onclick=()=>selectTestType("Évaluation", 10, null);
+});
+</script>
+</body>
+</html>
